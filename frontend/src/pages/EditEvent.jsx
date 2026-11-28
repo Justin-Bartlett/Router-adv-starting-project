@@ -3,10 +3,10 @@ import { useRouteLoaderData } from "react-router-dom"
 import EventForm from "../components/EventForm"
 
 const EditEventPage = () => {
-  const data = useRouteLoaderData("event-detail")
+  const data = useRouteLoaderData("event-detail") // for nested loaders in App.js
   return (
     <>
-      <EventForm event={data.event} />
+      <EventForm method="patch" event={data.event} />
     </>
   )
 }

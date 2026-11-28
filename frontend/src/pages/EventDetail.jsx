@@ -1,21 +1,32 @@
-import { useRouteLoaderData } from "react-router-dom"
+import { Suspense } from "react"
+import { redirect, useRouteLoaderData, Await } from "react-router-dom"
 
 import EventItem from "../components/EventItem"
+import EventsList from "../components/EventsList"
+import { getAuthToken } from "../util/auth"
 
 const EventDetailPage = () => {
-  const data = useRouteLoaderData("event-detail")
+  const { event, events } = useRouteLoaderData("event-detail")
 
   return (
     <>
-      <EventItem event={data.event} />
+      <Suspense fallback={<p style={{ textAlign: "center" }}>Loading...</p>}>
+        <Await resolve={event}>
+          {(loadedEvent) => <EventItem event={loadedEvent} />}
+        </Await>
+      </Suspense>
+      <Suspense fallback={<p style={{ textAlign: "center" }}>Loading...</p>}>
+        <Await resolve={events}>
+          {(loadedEvents) => <EventsList events={loadedEvents} />}
+        </Await>
+      </Suspense>
     </>
   )
 }
 
 export default EventDetailPage
 
-export const loader = async ({ params }) => {
-  const id = params.eventId
+async function loadEvent(id) {
   const response = await fetch("http://localhost:8080/events/" + id)
 
   if (!response.ok) {
@@ -26,6 +37,51 @@ export const loader = async ({ params }) => {
       },
     )
   } else {
-    return response
+    const resData = await response.json()
+    return resData.event
   }
+}
+
+async function loadEvents() {
+  const response = await fetch("http://localhost:8080/events")
+
+  if (!response.ok) {
+    throw new Response(JSON.stringify({ message: "Could not fetch events." }), {
+      status: 500,
+    })
+  } else {
+    const resData = await response.json()
+    return resData.events
+  }
+}
+
+export const loader = async ({ request, params }) => {
+  const id = params.eventId
+
+  return {
+    event: await loadEvent(id),
+    events: loadEvents(),
+  }
+}
+
+export const action = async ({ request, params }) => {
+  const eventId = params.eventId
+
+  const token = getAuthToken()
+  const response = await fetch("http://localhost:8080/events/" + eventId, {
+    method: request.method,
+    headers: {
+      Authorization: "Bearer " + token,
+    },
+  })
+
+  if (!response.ok) {
+    throw new Response(
+      JSON.stringify({ message: "Could not delete this event." }),
+      {
+        status: 500,
+      },
+    )
+  }
+  return redirect("/events")
 }
